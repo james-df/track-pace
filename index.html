@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Track Pace">
+<meta name="theme-color" content="#000000">
+<title>Track Pace</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDAwIi8+PGNpcmNsZSBjeD0iOTAiIGN5PSI5NSIgcj0iNTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZCIgc3Ryb2tlLXdpZHRoPSIxMCIvPjxyZWN0IHg9Ijc4IiB5PSIyNSIgd2lkdGg9IjI0IiBoZWlnaHQ9IjE0IiByeD0iNCIgZmlsbD0iI2ZmZCIvPjxwYXRoIGQ9Ik05MCA5NVY2NSIgc3Ryb2tlPSIjZmZkIiBzdHJva2Utd2lkdGg9IjEwIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  :root{
+    --bg:#000;
+    --fg:#fff;
+    --dim:#8a8a8a;
+    --line:#242424;
+    --accent:#ffd400;
+    --panel:#0d0d0d;
+    --safe-b:env(safe-area-inset-bottom,0px);
+    --safe-t:env(safe-area-inset-top,0px);
+  }
+  html,body{height:100%;overflow:hidden;background:var(--bg);}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
+    color:var(--fg);
+    font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased;
+    user-select:none;-webkit-user-select:none;
+    touch-action:manipulation;
+  }
+  #app{display:flex;flex-direction:column;height:100%;padding-top:var(--safe-t);}
+
+  /* ---- top bar ---- */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:8px 14px 4px;flex:0 0 auto;
+  }
+  .clock{font-size:clamp(30px,9.5vw,46px);font-weight:700;letter-spacing:-1px;line-height:1;}
+  .clock.running{color:var(--fg);}
+  .clock.stopped{color:var(--dim);}
+  .dist{
+    font-size:clamp(24px,7vw,34px);font-weight:700;color:var(--accent);line-height:1;
+  }
+  .dist small{font-size:.55em;font-weight:600;color:var(--dim);margin-left:3px;}
+
+  /* ---- hero ---- */
+  .hero{
+    flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:0;padding:2px 10px;position:relative;
+  }
+  .hero-label{
+    font-size:clamp(12px,3.4vw,16px);font-weight:700;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--dim);margin-bottom:2px;
+  }
+  .hero-value{
+    font-size:clamp(64px,23vw,150px);font-weight:800;line-height:.92;letter-spacing:-4px;
+  }
+  .hero-unit{font-size:clamp(13px,3.6vw,18px);font-weight:600;color:var(--dim);margin-top:4px;letter-spacing:.06em;}
+  .hero-dots{display:flex;gap:7px;margin-top:10px;}
+  .hero-dots i{width:7px;height:7px;border-radius:50%;background:#333;display:block;}
+  .hero-dots i.on{background:var(--accent);}
+  .hero.idle .hero-value{color:#3a3a3a;}
+
+  /* ---- projections row ---- */
+  .proj{
+    flex:0 0 auto;display:grid;grid-template-columns:repeat(5,1fr);
+    border-top:1px solid var(--line);background:var(--panel);
+  }
+  .proj div{
+    padding:8px 2px 9px;text-align:center;border-right:1px solid var(--line);
+  }
+  .proj div:last-child{border-right:0;}
+  .proj .k{font-size:clamp(9px,2.7vw,12px);font-weight:700;color:var(--dim);letter-spacing:.06em;}
+  .proj .v{font-size:clamp(15px,4.6vw,22px);font-weight:700;margin-top:2px;line-height:1;}
+  .proj div.sel .k{color:var(--accent);}
+  .proj div.sel{background:#1a1704;}
+
+  /* ---- lap buttons ---- */
+  .laprow{
+    flex:0 0 auto;display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:1px;
+    background:var(--line);border-top:1px solid var(--line);
+  }
+  .laprow button{
+    background:#141414;color:var(--fg);border:0;font-family:inherit;
+    font-size:clamp(15px,4.4vw,20px);font-weight:700;padding:14px 4px;
+  }
+  .laprow button:active{background:#2c2c2c;}
+  .laprow .presetbtn{color:var(--accent);font-size:clamp(13px,3.8vw,17px);}
+
+  /* ---- main controls ---- */
+  .controls{
+    flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:1px;
+    background:var(--line);padding-bottom:var(--safe-b);
+  }
+  .controls button{
+    border:0;font-family:inherit;font-weight:800;
+    font-size:clamp(19px,5.6vw,26px);letter-spacing:.04em;text-transform:uppercase;
+    padding:22px 4px;color:#000;position:relative;overflow:hidden;
+  }
+  #startBtn{background:#26c281;}
+  #startBtn.stopmode{background:#e8452c;color:#fff;}
+  #startBtn:active{filter:brightness(.85);}
+  #resetBtn{background:#1c1c1c;color:var(--dim);}
+  #resetBtn .fill{
+    position:absolute;inset:0;background:#e8452c;width:0%;
+    transition:width 0s linear;z-index:0;
+  }
+  #resetBtn span.lbl{position:relative;z-index:1;}
+  #resetBtn.arm{color:#fff;}
+
+  /* ---- settings ---- */
+  .gear{
+    position:absolute;top:calc(var(--safe-t) + 6px);right:8px;
+    width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+    color:#4a4a4a;font-size:20px;z-index:5;
+  }
+  .sheet{
+    position:fixed;inset:0;background:rgba(0,0,0,.86);z-index:20;
+    display:none;flex-direction:column;justify-content:flex-end;
+  }
+  .sheet.open{display:flex;}
+  .sheet-inner{
+    background:#111;border-top:1px solid var(--line);
+    padding:18px 18px calc(18px + var(--safe-b));max-height:88%;overflow:auto;
+  }
+  .sheet h2{font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:14px;font-weight:700;}
+  .row{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line);gap:12px;}
+  .row:last-of-type{border-bottom:0;}
+  .row .lab{font-size:16px;font-weight:600;}
+  .row .sub{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.35;font-weight:400;}
+  .seg{display:flex;background:#000;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:0 0 auto;}
+  .seg button{
+    background:transparent;border:0;color:var(--dim);font-family:inherit;
+    font-size:14px;font-weight:700;padding:9px 15px;
+  }
+  .seg button.on{background:var(--accent);color:#000;}
+  .closebtn{
+    width:100%;margin-top:16px;background:#222;color:#fff;border:0;
+    font-family:inherit;font-size:17px;font-weight:700;padding:15px;border-radius:11px;
+  }
+  .note{font-size:11.5px;color:#5c5c5c;line-height:1.5;margin-top:14px;}
+  @media (min-height:800px){
+    .controls button{padding:26px 4px;}
+    .laprow button{padding:17px 4px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="gear" id="gear">&#9881;</div>
+
+  <div class="topbar">
+    <div class="clock stopped" id="clock">0:00.0</div>
+    <div class="dist" id="dist">400<small>m</small></div>
+  </div>
+
+  <div class="hero idle" id="hero">
+    <div class="hero-label" id="heroLabel">Pace</div>
+    <div class="hero-value" id="heroValue">--:--</div>
+    <div class="hero-unit" id="heroUnit">min / km</div>
+    <div class="hero-dots" id="heroDots"></div>
+  </div>
+
+  <div class="proj" id="proj">
+    <div data-i="0"><div class="k">PACE</div><div class="v" id="p0">--:--</div></div>
+    <div data-i="1"><div class="k">5K</div><div class="v" id="p1">--:--</div></div>
+    <div data-i="2"><div class="k">10K</div><div class="v" id="p2">--:--</div></div>
+    <div data-i="3"><div class="k">HALF</div><div class="v" id="p3">--:--</div></div>
+    <div data-i="4"><div class="k">MAR</div><div class="v" id="p4">--:--</div></div>
+  </div>
+
+  <div class="laprow">
+    <button id="minusLap">&minus; Lap</button>
+    <button id="presetBtn" class="presetbtn">400 m</button>
+    <button id="plusLap">+ Lap</button>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn">Start</button>
+    <button id="resetBtn"><div class="fill" id="resetFill"></div><span class="lbl">Reset</span></button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="sheet-inner">
+    <h2>Settings</h2>
+
+    <div class="row">
+      <div>
+        <div class="lab">Lap length</div>
+        <div class="sub">Changes the + / &minus; Lap step and the preset list.</div>
+      </div>
+      <div class="seg" id="segLap">
+        <button data-v="400" class="on">400 m</button>
+        <button data-v="300">300 m</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="lab">Projection model</div>
+        <div class="sub"><b>Riegel</b> allows for fatigue over distance (exponent 1.06). <b>Flat</b> holds the current pace the whole way.</div>
+      </div>
+      <div class="seg" id="segModel">
+        <button data-v="riegel" class="on">Riegel</button>
+        <button data-v="flat">Flat</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="lab">Keep screen awake</div>
+        <div class="sub">Holds the display on while the clock runs. <span id="wlState"></span></div>
+      </div>
+      <div class="seg" id="segWake">
+        <button data-v="1" class="on">On</button>
+        <button data-v="0">Off</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="lab">Reset</div>
+        <div class="sub">Hold to wipe guards against a stray thumb mid&nbsp;rep.</div>
+      </div>
+      <div class="seg" id="segHold">
+        <button data-v="1" class="on">Hold</button>
+        <button data-v="0">Tap</button>
+      </div>
+    </div>
+
+    <button class="closebtn" id="closeSheet">Done</button>
+    <div class="note">
+      Pace is calculated over the cumulative distance shown at the top. Tap the big number to cycle
+      pace &rarr; 5k &rarr; 10k &rarr; half &rarr; marathon. Settings are remembered on this phone.
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- constants ---------------- */
+  var RACES = [
+    {key:"pace",  label:"Pace",         unit:"min / km", metres:0},
+    {key:"5k",    label:"5k Projection", unit:"hr : min : sec", metres:5000},
+    {key:"10k",   label:"10k Projection",unit:"hr : min : sec", metres:10000},
+    {key:"half",  label:"Half Marathon", unit:"hr : min : sec", metres:21097.5},
+    {key:"mar",   label:"Marathon",      unit:"hr : min : sec", metres:42195}
+  ];
+  var RIEGEL = 1.06;
+  var PRESETS_400 = [200,300,400,600,800,1000,1200,1600,2000,3000];
+  var PRESETS_300 = [150,300,600,900,1200,1500,1800,2400,3000];
+
+  /* ---------------- state ---------------- */
+  var S = {
+    running:false,
+    startedAt:0,        // performance.now() reference
+    elapsed:0,          // ms accumulated
+    lap:400,            // lap length in metres
+    presetIdx:2,        // index into current preset list
+    distance:400,       // cumulative metres
+    hero:0,             // index into RACES
+    model:"riegel",
+    wake:true,
+    holdReset:true
+  };
+
+  var el = function(id){ return document.getElementById(id); };
+  var $clock=el("clock"), $dist=el("dist"), $hero=el("hero"),
+      $heroLabel=el("heroLabel"), $heroValue=el("heroValue"), $heroUnit=el("heroUnit"),
+      $heroDots=el("heroDots"), $proj=el("proj"), $preset=el("presetBtn"),
+      $start=el("startBtn"), $reset=el("resetBtn"), $resetFill=el("resetFill"),
+      $sheet=el("sheet");
+
+  /* ---------------- persistence ---------------- */
+  function save(){
+    try{
+      localStorage.setItem("trackpace", JSON.stringify({
+        lap:S.lap, presetIdx:S.presetIdx, hero:S.hero,
+        model:S.model, wake:S.wake, holdReset:S.holdReset
+      }));
+    }catch(e){}
+  }
+  function load(){
+    try{
+      var raw = localStorage.getItem("trackpace");
+      if(!raw) return;
+      var o = JSON.parse(raw);
+      if(o.lap===300||o.lap===400) S.lap=o.lap;
+      if(typeof o.presetIdx==="number") S.presetIdx=o.presetIdx;
+      if(typeof o.hero==="number" && o.hero>=0 && o.hero<5) S.hero=o.hero;
+      if(o.model==="flat"||o.model==="riegel") S.model=o.model;
+      if(typeof o.wake==="boolean") S.wake=o.wake;
+      if(typeof o.holdReset==="boolean") S.holdReset=o.holdReset;
+    }catch(e){}
+  }
+
+  function presets(){ return S.lap===300 ? PRESETS_300 : PRESETS_400; }
+  function clampPreset(){
+    var p = presets();
+    if(S.presetIdx >= p.length) S.presetIdx = p.length-1;
+    if(S.presetIdx < 0) S.presetIdx = 0;
+    return p[S.presetIdx];
+  }
+
+  /* ---------------- maths ---------------- */
+  // Riegel: T2 = T1 * (D2/D1)^1.06
+  function projectSeconds(t1, d1, d2, model){
+    if(t1<=0 || d1<=0) return 0;
+    if(model==="flat") return t1 * (d2/d1);
+    return t1 * Math.pow(d2/d1, RIEGEL);
+  }
+  function paceSecPerKm(t1, d1){
+    if(t1<=0 || d1<=0) return 0;
+    return t1 * 1000 / d1;
+  }
+
+  function fmtClock(ms){
+    var t = Math.floor(ms/100)/10;              // tenths
+    var m = Math.floor(t/60);
+    var s = t - m*60;
+    var h = Math.floor(m/60);
+    var mm = m - h*60;
+    var ss = (s<10?"0":"") + s.toFixed(1);
+    if(h>0) return h + ":" + (mm<10?"0":"") + mm + ":" + ss;
+    return mm + ":" + ss;
+  }
+  function fmtMS(sec){                           // m:ss  (pace)
+    if(!(sec>0) || !isFinite(sec)) return "--:--";
+    var t = Math.round(sec);
+    var m = Math.floor(t/60), s = t-m*60;
+    return m + ":" + (s<10?"0":"") + s;
+  }
+  function fmtHMS(sec){                           // h:mm:ss or m:ss
+    if(!(sec>0) || !isFinite(sec)) return "--:--";
+    var t = Math.round(sec);
+    var h = Math.floor(t/3600); t-=h*3600;
+    var m = Math.floor(t/60);   var s = t-m*60;
+    if(h>0) return h + ":" + (m<10?"0":"") + m + ":" + (s<10?"0":"") + s;
+    return m + ":" + (s<10?"0":"") + s;
+  }
+
+  /* ---------------- render ---------------- */
+  function elapsedMs(){
+    return S.running ? (S.elapsed + (performance.now() - S.startedAt)) : S.elapsed;
+  }
+
+  function render(){
+    var ms = elapsedMs();
+    var secs = ms/1000;
+    $clock.textContent = fmtClock(ms);
+    $clock.className = "clock " + (S.running ? "running" : "stopped");
+    $dist.innerHTML = S.distance + "<small>m</small>";
+    $preset.textContent = clampPreset() + " m";
+
+    var live = secs > 0.4;
+    $hero.className = "hero" + (live ? "" : " idle");
+
+    var vals = [];
+    vals.push(live ? fmtMS(paceSecPerKm(secs, S.distance)) : "--:--");
+    for(var i=1;i<RACES.length;i++){
+      vals.push(live ? fmtHMS(projectSeconds(secs, S.distance, RACES[i].metres, S.model)) : "--:--");
+    }
+    for(var j=0;j<5;j++){ el("p"+j).textContent = vals[j]; }
+
+    var r = RACES[S.hero];
+    $heroLabel.textContent = r.label + (S.hero>0 && S.model==="flat" ? " · flat" : "");
+    $heroValue.textContent = vals[S.hero];
+    $heroUnit.textContent = S.hero===0 ? "min / km" : "at " + S.distance + " m";
+
+    var kids = $proj.children;
+    for(var k=0;k<kids.length;k++){
+      kids[k].className = (k===S.hero ? "sel" : "");
+    }
+  }
+
+  function renderDots(){
+    var h = "";
+    for(var i=0;i<RACES.length;i++){ h += '<i class="'+(i===S.hero?"on":"")+'"></i>'; }
+    $heroDots.innerHTML = h;
+  }
+
+  var raf;
+  function loop(){ render(); raf = requestAnimationFrame(loop); }
+
+  /* ---------------- wake lock ---------------- */
+  var wl = null;
+  function wakeOn(){
+    if(!S.wake || !("wakeLock" in navigator) || wl) return;
+    navigator.wakeLock.request("screen").then(function(l){
+      wl = l;
+      l.addEventListener("release", function(){ wl = null; });
+    }).catch(function(){});
+  }
+  function wakeOff(){ if(wl){ try{ wl.release(); }catch(e){} wl=null; } }
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState==="visible" && S.running) wakeOn();
+  });
+
+  /* ---------------- controls ---------------- */
+  function setRunning(on){
+    if(on){
+      S.startedAt = performance.now();
+      S.running = true;
+      $start.textContent = "Stop";
+      $start.classList.add("stopmode");
+      wakeOn();
+    }else{
+      S.elapsed = elapsedMs();
+      S.running = false;
+      $start.textContent = S.elapsed>0 ? "Resume" : "Start";
+      $start.classList.remove("stopmode");
+      wakeOff();
+    }
+    render();
+  }
+
+  function doReset(){
+    S.running = false;
+    S.elapsed = 0;
+    S.startedAt = 0;
+    S.distance = clampPreset();
+    $start.textContent = "Start";
+    $start.classList.remove("stopmode");
+    wakeOff();
+    buzz(30);
+    render();
+  }
+
+  function buzz(ms){ if(navigator.vibrate){ try{ navigator.vibrate(ms); }catch(e){} } }
+
+  $start.addEventListener("click", function(){ setRunning(!S.running); buzz(12); });
+
+  /* reset: hold-to-confirm */
+  var holdTimer=null, holdStart=0, holdRAF=null;
+  function holdBegin(e){
+    if(!S.holdReset){ doReset(); return; }
+    e.preventDefault();
+    holdStart = performance.now();
+    $reset.classList.add("arm");
+    (function tick(){
+      var p = Math.min(1, (performance.now()-holdStart)/1000);
+      $resetFill.style.width = (p*100)+"%";
+      if(p>=1){ holdEnd(true); return; }
+      holdRAF = requestAnimationFrame(tick);
+    })();
+  }
+  function holdEnd(fired){
+    if(holdRAF) cancelAnimationFrame(holdRAF);
+    holdRAF=null;
+    $reset.classList.remove("arm");
+    $resetFill.style.width = "0%";
+    if(fired===true) doReset();
+  }
+  $reset.addEventListener("pointerdown", holdBegin);
+  $reset.addEventListener("pointerup", function(){ holdEnd(false); });
+  $reset.addEventListener("pointercancel", function(){ holdEnd(false); });
+  $reset.addEventListener("pointerleave", function(){ holdEnd(false); });
+  $reset.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+  /* lap stepping */
+  el("plusLap").addEventListener("click", function(){
+    S.distance += S.lap; buzz(12); render();
+  });
+  el("minusLap").addEventListener("click", function(){
+    S.distance = Math.max(S.lap, S.distance - S.lap); buzz(12); render();
+  });
+
+  /* preset cycling */
+  $preset.addEventListener("click", function(){
+    var p = presets();
+    S.presetIdx = (S.presetIdx + 1) % p.length;
+    S.distance = p[S.presetIdx];
+    buzz(12); save(); render();
+  });
+
+  /* hero cycling */
+  $hero.addEventListener("click", function(){
+    S.hero = (S.hero + 1) % RACES.length;
+    renderDots(); save(); render(); buzz(10);
+  });
+  $proj.addEventListener("click", function(e){
+    var t = e.target;
+    while(t && t !== $proj && !t.hasAttribute("data-i")) t = t.parentNode;
+    if(t && t.hasAttribute("data-i")){
+      S.hero = parseInt(t.getAttribute("data-i"),10);
+      renderDots(); save(); render(); buzz(10);
+    }
+  });
+
+  /* ---------------- settings sheet ---------------- */
+  function seg(id, apply){
+    var box = el(id);
+    box.addEventListener("click", function(e){
+      if(e.target.tagName!=="BUTTON") return;
+      var kids = box.children;
+      for(var i=0;i<kids.length;i++) kids[i].classList.remove("on");
+      e.target.classList.add("on");
+      apply(e.target.getAttribute("data-v"));
+      save(); render();
+    });
+  }
+  seg("segLap", function(v){
+    S.lap = parseInt(v,10);
+    var p = presets();
+    S.presetIdx = Math.min(S.presetIdx, p.length-1);
+    S.distance = p[S.presetIdx];
+  });
+  seg("segModel", function(v){ S.model = v; });
+  seg("segWake",  function(v){ S.wake = (v==="1"); if(S.wake && S.running) wakeOn(); else wakeOff(); });
+  seg("segHold",  function(v){ S.holdReset = (v==="1"); });
+
+  el("gear").addEventListener("click", function(){ $sheet.classList.add("open"); });
+  el("closeSheet").addEventListener("click", function(){ $sheet.classList.remove("open"); });
+  $sheet.addEventListener("click", function(e){ if(e.target===$sheet) $sheet.classList.remove("open"); });
+
+  function syncSeg(id, val){
+    var box = el(id), kids = box.children;
+    for(var i=0;i<kids.length;i++){
+      kids[i].classList.toggle("on", kids[i].getAttribute("data-v")===String(val));
+    }
+  }
+
+  /* ---------------- boot ---------------- */
+  load();
+  S.distance = clampPreset();
+  syncSeg("segLap", S.lap);
+  syncSeg("segModel", S.model);
+  syncSeg("segWake", S.wake?"1":"0");
+  syncSeg("segHold", S.holdReset?"1":"0");
+  el("wlState").textContent = ("wakeLock" in navigator) ? "" : "Not supported by this browser.";
+  renderDots();
+  render();
+  loop();
+
+  /* expose the maths for testing */
+  window.TP = {projectSeconds:projectSeconds, paceSecPerKm:paceSecPerKm, fmtMS:fmtMS, fmtHMS:fmtHMS};
+})();
+</script>
+</body>
+</html>
